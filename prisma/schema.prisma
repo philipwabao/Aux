@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Enums ────────────────────────────────────────────────
+
+enum Tier {
+  organization
+  talent
+  investor
+}
+
+enum UserStatus {
+  pending
+  approved
+  rejected
+}
+
+enum ConnectionAction {
+  interested
+  peer
+  scouting
+  partner
+  tracking
+}
+
+enum BugStatus {
+  open
+  resolved
+  dismissed
+}
+
+// ── Users ────────────────────────────────────────────────
+
+model User {
+  id          String     @id @default(uuid()) @db.Uuid
+  cognitoId   String     @unique
+  email       String     @unique
+  firstName   String
+  lastName    String
+  username    String     @unique
+  avatarUrl   String?
+  tier        Tier
+  subtype     String     @default("")
+  headline    String     @default("")
+  intent      String     @default("")
+  location    String     @default("")
+  discoverable Boolean   @default(true)
+  status      UserStatus @default(pending)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  profile            Profile?
+  posts              Post[]
+  likes              PostLike[]
+  connectionsFrom    Connection[] @relation("ConnectionFrom")
+  connectionsTo      Connection[] @relation("ConnectionTo")
+  bugReports         BugReport[]
+
+  @@map("users")
+}
+
+// ── Profiles (1:1 tier-specific verify data) ─────────────
+
+model Profile {
+  id             String @id @default(uuid()) @db.Uuid
+  userId         String @unique @db.Uuid
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bio            String @default("")
+  accomplishment String @default("")
+  scholar        String @default("")
+  github         String @default("")
+
+  // Organization fields
+  orgName        String @default("")
+  orgRole        String @default("")
+  orgStage       String @default("")
+  orgBuilding    String @default("")
+  orgLookingFor  String @default("")
+
+  // Talent fields
+  skills           String @default("")
+  yearsExperience  String @default("")
+  currentStatus    String @default("")
+  education        String @default("")
+  workExperience   String @default("")
+  talentLookingFor String @default("")
+
+  // Investor fields
+  investFocus        String @default("")
+  stagePreference    String @default("")
+  checkSize          String @default("")
+  portfolioHighlight String @default("")
+
+  @@map("profiles")
+}
+
+// ── Connections ──────────────────────────────────────────
+
+model Connection {
+  id         String           @id @default(uuid()) @db.Uuid
+  fromUserId String           @db.Uuid
+  toUserId   String           @db.Uuid
+  action     ConnectionAction
+  createdAt  DateTime         @default(now())
+
+  fromUser User @relation("ConnectionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("ConnectionTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@map("connections")
+}
+
+// ── Posts ─────────────────────────────────────────────────
+
+model Post {
+  id        String   @id @default(uuid()) @db.Uuid
+  authorId  String   @db.Uuid
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes  PostLike[]
+
+  @@map("posts")
+}
+
+// ── Post Likes ───────────────────────────────────────────
+
+model PostLike {
+  id     String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("post_likes")
+}
+
+// ── Bug Reports ──────────────────────────────────────────
+
+model BugReport {
+  id          String    @id @default(uuid()) @db.Uuid
+  code        String    @unique
+  userId      String?   @db.Uuid
+  email       String    @default("")
+  description String
+  pageUrl     String    @default("")
+  status      BugStatus @default(open)
+  createdAt   DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("bug_reports")
+}
